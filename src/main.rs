@@ -102,7 +102,7 @@ fn run(args: Vec<String>) -> i32 {
                     return 127;
                 }
             };
-            let err = std::process::Command::new(&bin).args(&args).exec();
+            let err = hotswap::codex_auth_command(&bin).args(&args).exec();
             eprintln!("cxswap: cannot run {}: {err}", bin.display());
             127
         }

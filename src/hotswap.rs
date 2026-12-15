@@ -108,6 +108,23 @@ pub fn codex_auth() -> Result<PathBuf, String> {
     codex_auth_bin().ok_or_else(|| "codex-auth not found; install it with `npm i -g @loongphy/codex-auth`".to_string())
 }
 
+/// codex-auth runs `codex login` through a PATH lookup. plasmashell's PATH
+/// (and so the widget's sign-in terminal) has no ~/.bun/bin, so put the
+/// directory of the `codex` cxswap found in front when PATH has none.
+pub fn codex_auth_command(bin: &PathBuf) -> Command {
+    let mut cmd = Command::new(bin);
+    if util::find_program("codex", &[]).is_none() {
+        if let Some(dir) = daemon::codex_bin().as_deref().and_then(|c| c.parent()) {
+            let path = std::env::var_os("PATH").unwrap_or_default();
+            let dirs = std::iter::once(dir.to_path_buf()).chain(std::env::split_paths(&path));
+            if let Ok(joined) = std::env::join_paths(dirs) {
+                cmd.env("PATH", joined);
+            }
+        }
+    }
+    cmd
+}
+
 /// codex-auth 0.4+ restarts the daemon itself on every switch, busy or not;
 /// tell it not to, so the restart waits for idle chats.
 fn supports_no_restart(bin: &PathBuf) -> bool {
@@ -281,7 +298,7 @@ pub fn switch(sel: &str, now: bool, no_restart: bool, json_mode: bool) -> i32 {
             Err(e) => return error(json_mode, "codex_auth_missing", &e),
         };
         let selector = known.as_ref().map(|a| a.key.clone()).unwrap_or_else(|| sel.to_string());
-        let mut cmd = Command::new(&bin);
+        let mut cmd = codex_auth_command(&bin);
         cmd.args(["switch", &selector, "--json"]);
         if supports_no_restart(&bin) {
             cmd.arg("--no-restart-daemon");
