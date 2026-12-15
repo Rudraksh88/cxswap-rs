@@ -182,6 +182,8 @@ env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=xcb QT_SCALE_FACTOR=2 \
 [MIT](LICENSE) for the code in this repository.
 
 OpenAI, ChatGPT, Codex, the OpenAI Blossom logo and the ChatGPT bot mark are
-trademarks of OpenAI. The widget's logo animation is drawn from those marks,
-and they are not covered by the MIT license. This is an independent project,
+trademarks of OpenAI. The widget's logo animation is drawn from those marks
+(`plasmoid/codex-swap.svg`, `plasmoid/tools/src/` and
+`plasmoid/com.rudraksh.cxswap/contents/ui/blossom_paths.js`), and they are not
+covered by the MIT license. This is an independent project,
 not affiliated with or endorsed by OpenAI.
