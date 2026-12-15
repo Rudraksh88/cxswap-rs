@@ -5,10 +5,10 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 
-// Panel/tray face: the Codex prompt, optionally inside a usage ring.
-// Hovering refreshes and plays a blink; the cursor keeps blinking while a
-// refresh runs, and the chevron nudges while a switch runs or a restart
-// waits for idle chats.
+// Panel/tray face: the Blossom, optionally inside a usage ring. Hovering
+// refreshes and clicks the shutter; while a refresh runs the iris opens into
+// the Dots bot, which looks around (or scans while a switch runs or a
+// restart waits for idle chats) and closes back into the Blossom.
 MouseArea {
     id: compact
     readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
@@ -77,13 +77,14 @@ MouseArea {
                     shadowHorizontalOffset: 0; shadowVerticalOffset: 0; blurMax: 12
                 }
             }
-            CodexLogo {
+            BlossomLogo {
                 id: logo
-                // the prompt's ink spans 14 of the 24-unit box
-                readonly property real visual: compact.showRing ? parent.width * 0.5 : parent.width * 0.7
+                // the Blossom fills 22 of its 24 units; the same ink as the
+                // cswap amoeba (1.5 px under the old glyph)
+                readonly property real visual: compact.showRing ? parent.width * 0.5 : parent.width * 0.84 - 1.5
                 anchors.centerIn: parent
                 anchors.alignWhenCentered: false
-                width: Math.round(visual * 24 / 14)
+                width: Math.round(visual * 24 / 22)
                 height: width
                 color: compact.glyph
                 animated: root.animateLogo

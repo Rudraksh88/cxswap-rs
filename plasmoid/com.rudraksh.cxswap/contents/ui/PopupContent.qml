@@ -101,7 +101,7 @@ Item {
         y: -menu.padT
         width: menu.panelW
 
-        // ---- header: title, subtitle, prompt logo (click to refresh) -------------
+        // ---- header: title, subtitle, Blossom (click to refresh) ------------------
         // The round-3 header scaled by hs so the title meets the menu's 11 pt,
         // balanced like MusiK's full player (title over artist): a bold title
         // (GitLab Sans' Bold instance, wght 660) over a subtitle at ~0.93 of
@@ -142,16 +142,17 @@ Item {
             Item {
                 id: refreshHit
                 width: 30; height: 30
-                // the prompt's ink (the cursor ends 7 + 1.2 of 24 units right
-                // of centre) ends on the text column's right edge, like the
-                // plan pills and percentages below
-                x: menu.textR - promptLogo.width * 8.2 / 24 - width / 2
+                // the Blossom's ink (11 of 24 units right of centre) ends on
+                // the text column's right edge, like the plan pills and
+                // percentages below
+                x: menu.textR - promptLogo.width * 11 / 24 - width / 2
                 // centred on the text: title cap top to subtitle baseline
                 y: (header.titleBase - 10.7 + header.subBase) / 2 - height / 2
-                CodexLogo {
+                BlossomLogo {
                     id: promptLogo
                     anchors.centerIn: parent
-                    width: 30; height: 30
+                    // the amoeba's 22.8 px of ink
+                    width: 25; height: 25
                     color: Qt.rgba(1, 1, 1, 0.92)
                     animated: root.animateLogo
                     breathing: root.fetching
