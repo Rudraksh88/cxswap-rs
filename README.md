@@ -1,8 +1,60 @@
-# cxswap
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/bot-dark.gif">
+    <img src="docs/media/bot-light.gif" width="180" alt="The OpenAI Blossom opens like a camera iris into a little bot, looks around, smiles ^^ and closes back up">
+  </picture>
+</p>
 
-A fast companion to [codex-auth](https://github.com/Loongphy/codex-auth) plus a
-Plasma 6 widget, "Codex Accounts" (`com.rudraksh.cxswap`, forked from the
-cswap widget in `~/dev/cswap-rs`).
+<h1 align="center">cxswap</h1>
+
+<p align="center">
+  Every Codex account's 5-hour and weekly use in your Plasma panel.<br>
+  One click to switch, and the chats you already have open follow along.
+</p>
+
+<p align="center">
+  <img src="docs/media/hero.jpg" alt="The Codex Accounts popup open under its panel icon: three accounts with 5-hour and weekly bars, the bot peeking out of the header">
+</p>
+
+cxswap is a fast companion to [codex-auth](https://github.com/Loongphy/codex-auth),
+plus a Plasma 6 widget, "Codex Accounts" (`com.rudraksh.cxswap`, forked from the
+cswap-rs widget).
+
+## Meet the bot
+
+The widget's mark is the OpenAI Blossom. While it fetches, the Blossom opens like
+a camera iris and turns into a little bot (its outline is the ChatGPT Dots
+silhouette), which looks around while the work runs. How it says goodbye
+depends on what came back:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/outcomes-dark.gif">
+    <img src="docs/media/outcomes-light.gif" width="560" alt="Three bots side by side: ^^ when the numbers changed, a plain blink when nothing changed, a droopy look down when the fetch failed">
+  </picture>
+</p>
+
+- **Adaptive** (the default): cached readings and instant fetches don't wake
+  the bot, and a run lasts about as long as the fetch.
+- **Playful**: the full show on every refresh, cache hits too.
+
+The same mark sits in the panel. It takes a red dot when an account
+needs you to sign in again, and an amber one while a switch waits for a busy
+chat.
+
+## Switch without losing your chats
+
+<p align="center">
+  <img src="docs/media/switch-before.jpg" width="49%" alt="Before: Dot is active, and the menu offers Switch to Gift, 1% used">
+  <img src="docs/media/switch-after.jpg" width="49%" alt="After: the header reads Now using Gift · Codex restarted, and the check mark has moved to Gift">
+</p>
+
+"Switch to …" names the least-used account, but only when it has more room
+than the one you're on. Rows take
+aliases, accounts you don't care about can be hidden, and emails can stay off
+screen (all in Settings).
+
+## The command line
 
 - `cxswap list` shows every account's 5-hour and weekly use. It fetches all
   accounts over one HTTP/2 connection and resolves DNS through the racing
@@ -88,3 +140,14 @@ env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=xcb QT_SCALE_FACTOR=2 QML_XHR_ALLOW_FILE_
 
 The payload is `cxswap list --json` output. Its `hotswap` block drives the
 "waits for a busy chat" and "chats still on …" states.
+
+The bot GIFs in this README come from `harness/HeroHarness.qml`, which records
+real-time PNG frames (named with their timestamps, so a GIF keeps the real
+timing):
+
+```sh
+cd plasmoid
+env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=xcb QT_SCALE_FACTOR=2 \
+  xvfb-run -a -s "-screen 0 3000x2000x24" /usr/lib/qt6/bin/qml harness/HeroHarness.qml -- \
+  --dir=FRAMES --playful --ms=8600 --bg=#0d1117 --fg=#f0f6fc
+```
