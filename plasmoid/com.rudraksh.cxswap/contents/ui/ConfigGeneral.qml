@@ -16,6 +16,7 @@ KCM.SimpleKCM {
     property alias cfg_panelWindow: panelWindow.currentIndex
     property alias cfg_panelIconStyle: iconStyle.currentIndex
     property alias cfg_animateLogo: animateLogo.checked
+    property alias cfg_botStyle: botStyle.currentIndex
     property alias cfg_barAccent: barAccent.checked
     property alias cfg_barColor: barColor.color
     property var cfg_hiddenAccounts: []
@@ -82,6 +83,21 @@ KCM.SimpleKCM {
             model: [i18n("Panel text colour"), i18n("Accent colour")]
         }
         QQC2.CheckBox { id: animateLogo; text: i18n("Animate the Codex logo") }
+        QQC2.ComboBox {
+            id: botStyle
+            Kirigami.FormData.label: i18n("Refresh bot:")
+            enabled: animateLogo.checked
+            model: [i18n("Adaptive: follows the refresh"), i18n("Playful: the full show every time")]
+        }
+        QQC2.Label {
+            text: botStyle.currentIndex === 0
+                ? i18n("No bot for cached or instant refreshes; it looks around as long as a fetch takes.")
+                : i18n("Every refresh opens the bot for a whole look around, cached ones too.")
+            opacity: 0.7
+            font: Kirigami.Theme.smallFont
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.WordWrap
+        }
         QQC2.CheckBox { id: showRing; text: i18n("Usage ring around the icon") }
         QQC2.CheckBox { id: showPercent; text: i18n("Show usage percentage") }
         QQC2.ComboBox {

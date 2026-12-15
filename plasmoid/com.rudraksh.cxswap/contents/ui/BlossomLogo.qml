@@ -25,12 +25,15 @@ import "blossom_paths.js" as P
 // squints, `roll` tips the face for a moment while wondering, `happy` swaps
 // them for ^^ arcs.
 //
-// Same API as the cswap widget's AnimatedLogo, plus `outcome`:
+// Same API as the cswap widget's AnimatedLogo, plus `outcome` and `playful`:
 //   breathing / spinning: start the bot (after `startDelay`); it looks
 //       around (breathing) or scans side to side (spinning) while either
 //       holds, for at least one glance. Once started it plays to the end.
 //   outcome: "changed" / "same" / "error", read when the work ends; picks
 //       the goodbye (^^, a plain blink, a droopy look down)
+//   playful: the full show every time, however quick the work: no start
+//       delay, a 3-5 glance look with a wonder and a blink, holds never cut
+//       short, and ^^ unless it went wrong
 //   pulse(): a blink while the bot is out
 //   animated: false keeps the still Blossom
 //   manual: true leaves every animated property to the caller (design harness)
@@ -64,6 +67,11 @@ Item {
     property bool happy: false      // ^^ instead of the pills
     property real arcOpen: 0        // the ^^ arcs' height, 0 .. 1
     property real bloom: 1          // whole-mark scale, for the closing snap
+    // a round hole through the mark (a status badge sits in it), in this
+    // item's pixels; cutR 0 = none
+    property real cutX: 0
+    property real cutY: 0
+    property real cutR: 0
 
     // eyes, units: face centre, pill size, spacing; bigger at panel sizes
     readonly property real eyeScale: width < 40 ? 1.15 : 1
@@ -259,6 +267,11 @@ Item {
             property color tint: logo.color
             property real fillOpacity: logo.fillOpacity
             property real fillFull: logo.fill >= 1 ? 1 : 0
+            // in the frame's uv (the frame is the item's centred square)
+            property vector4d cut: logo.cutR > 0
+                ? Qt.vector4d((logo.cutX - frame.x) / frame.width, (logo.cutY - frame.y) / frame.height,
+                              logo.cutR / frame.width, 0.9 / frame.width)
+                : Qt.vector4d(0, 0, 0, 0)
             fragmentShader: Qt.resolvedUrl("shaders/blossom.frag.qsb")
         }
     }
@@ -274,13 +287,17 @@ Item {
     //   goodbye  picked by `outcome`: "changed" a happy ^^, "same" a plain
     //            blink, "error" a droopy look down
     //   close    the face drains, the shutter closes into the Blossom
-    // Once woken, a run always plays to the end.
-    property int startDelay: 250
+    // Once woken, a run always plays to the end. `playful` makes every run
+    // the full show (see the header).
+    property bool playful: false
+    property int startDelay: playful ? 0 : 250
     property string outcome: "changed"
     readonly property bool busy: wake.running || step.running || holdTimer.running || blinkStep.running
                                  || happyBye.running || plainBye.running || sadBye.running || close.running
     property int glances: 0
+    property int minGlances: 1      // playful runs pick 3-5 at wake
     property bool wondered: false
+    property bool blinked: false
     property double lookStart: 0
     property double lastBlink: 0
     property real spinTarget: 0
@@ -313,7 +330,7 @@ Item {
         } else {
             startTimer.stop()
             // the work is done: a hold in progress ends soon, then goodbye
-            if (holdTimer.running && glances >= 1) {
+            if (holdTimer.running && !playful && glances >= 1) {
                 holdTimer.interval = 180
                 holdTimer.restart()
             }
@@ -339,7 +356,7 @@ Item {
     function lookStep() {
         const now = Date.now()
         if (now - lastBlink > 2200 && Math.random() < 0.45) return { blink: true }
-        if (!wondered && now - lookStart > 1600 && Math.random() < 0.35) {
+        if (!wondered && ((playful && glances >= 2) || (now - lookStart > 1600 && Math.random() < 0.35))) {
             wondered = true
             const side = Math.random() < 0.5 ? -1 : 1
             queued = [pose(side * 0.2, -0.1, 1, 0, 260, 200)]
@@ -363,18 +380,20 @@ Item {
     }
     function nextStep() {
         if (manual || !animated) return
+        if (!queued.length && !active && lookDone()) {
+            goodbye()
+            return
+        }
         let s
         if (queued.length) {
             s = queued[0]
             queued = queued.slice(1)
-        } else if (!active && glances >= 1) {
-            goodbye()
-            return
         } else {
             s = spinning ? scanStep() : lookStep()
         }
         if (s.blink) {
             lastBlink = Date.now()
+            blinked = true
             blinkStep.start()
             return
         }
@@ -383,11 +402,17 @@ Item {
         moveMs = s.move; holdMs = s.hold
         step.start()
     }
+    // enough looking: one glance, or for a playful run the whole wander
+    function lookDone() {
+        if (!playful) return glances >= 1
+        if (glances >= minGlances && !blinked) { queued = [{ blink: true }]; return false }
+        return glances >= minGlances && (wondered || spinning)
+    }
     function goodbye() {
         // land the drift on a 60° step, with room for the goodbye
         spinTarget = Math.ceil((spin + 30) / 60) * 60
         if (outcome === "error") sadBye.start()
-        else if (outcome === "same") plainBye.start()
+        else if (outcome === "same" && !playful) plainBye.start()
         else happyBye.start()
     }
 
@@ -404,7 +429,8 @@ Item {
         id: wake
         ScriptAction {
             script: {
-                logo.glances = 0; logo.wondered = false; logo.queued = []
+                logo.glances = 0; logo.wondered = false; logo.blinked = false; logo.queued = []
+                logo.minGlances = logo.playful ? 3 + Math.floor(Math.random() * 3) : 1
                 logo.gazeX = 0; logo.gazeY = 0; logo.roll = 0; logo.happy = false
             }
         }
@@ -425,8 +451,10 @@ Item {
         NumberAnimation { target: logo; property: "lid"; to: logo.toLid; duration: logo.moveMs + 60; easing.type: Easing.InOutQuad }
         NumberAnimation { target: logo; property: "roll"; to: logo.toRoll; duration: logo.moveMs + 120; easing.type: Easing.InOutSine }
         onFinished: {
-            // once the work is done holds are short; the first glance keeps a beat
-            holdTimer.interval = logo.active || logo.queued.length ? logo.holdMs : Math.min(logo.holdMs, logo.glances <= 1 ? 380 : 180)
+            // once the work is done holds are short (not in a playful run);
+            // the first glance keeps a beat
+            holdTimer.interval = logo.active || logo.playful || logo.queued.length ? logo.holdMs
+                               : Math.min(logo.holdMs, logo.glances <= 1 ? 380 : 180)
             holdTimer.start()
         }
     }

@@ -56,6 +56,7 @@ Window {
         property string errorText: win.arg("error", "")
         property bool fetching: win.flag("fetching")
         property string fetchOutcome: "changed"
+        property bool playfulBot: false
         property string busyNumber: win.arg("busy", "")
         property string notice: ""
         property double now: Date.now()
@@ -69,6 +70,7 @@ Window {
         function restartCodex() {}
         function cancelRestart() {}
         function inTerminal(a) {}
+        function signIn() {}
         function openSettings() {}
     }
 

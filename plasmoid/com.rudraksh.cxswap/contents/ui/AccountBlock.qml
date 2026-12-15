@@ -21,9 +21,9 @@ Item {
     signal activated()
 
     readonly property bool inUse: !!acct.active
-    // codex-auth has no "login expired" state of its own; a rejected login
-    // still switches (Codex may renew it), so nothing is ever "dead" here
-    readonly property bool dead: false
+    // OpenAI turned the login away (HTTP 401 on a token that hasn't expired:
+    // revoked, e.g. by a `codex login` over it); only signing in again helps
+    readonly property bool dead: acct.usageStatus === "auth_rejected"
     readonly property bool paused: !!acct.disabled
     readonly property bool actionable: (dead || !inUse) && !paused && !busy && root.busyNumber === ""
     readonly property var usage: L.usageOf(acct)

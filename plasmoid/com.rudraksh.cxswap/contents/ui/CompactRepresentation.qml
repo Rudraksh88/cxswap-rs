@@ -91,16 +91,24 @@ MouseArea {
                 breathing: root.fetching
                 spinning: root.busyNumber !== "" || !!root.hotswap.pending
                 outcome: root.fetchOutcome
+                playful: root.playfulBot
+                cutR: badge.visible ? badge.width / 2 + badge.gap : 0
+                cutX: badge.x + badge.width / 2 - x
+                cutY: badge.y + badge.height / 2 - y
                 opacity: root.errorText !== "" && !root.payload ? 0.45 : 1
             }
-            // amber: the switch hasn't reached the running chats yet
+            // The status badge, in a hole cut through the mark (a little
+            // wider than the dot): red when the account in use needs signing
+            // in again, amber when a switch hasn't reached the running chats
             Rectangle {
-                visible: !!root.hotswap.pending || root.hotswap.stale
-                width: parent.width * 0.26; height: width; radius: width / 2
+                id: badge
+                readonly property bool signIn: !!root.activeAccount && root.activeAccount.usageStatus === "auth_rejected"
+                readonly property bool notApplied: !!root.hotswap.pending || root.hotswap.stale
+                readonly property real gap: Math.max(1, width * 0.22)
+                visible: signIn || notApplied
+                width: Math.round(parent.width * 0.26); height: width; radius: width / 2
                 anchors.right: parent.right; anchors.bottom: parent.bottom
-                color: theme.amber
-                border.width: 1
-                border.color: Kirigami.Theme.backgroundColor
+                color: signIn ? "#EF5350" : theme.amber
             }
         }
 

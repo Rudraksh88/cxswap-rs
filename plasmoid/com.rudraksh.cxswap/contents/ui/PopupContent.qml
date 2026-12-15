@@ -56,6 +56,8 @@ Item {
     readonly property string subtitle: {
         if (root.errorText !== "") return root.errorText
         if (!root.payload) return "Loading…"
+        if (root.activeAccount && root.activeAccount.usageStatus === "auth_rejected")
+            return "Sign in again to " + root.labelFor(root.activeAccount)
         if (hot.pending) return "Switch waits for a busy chat"
         if (hot.stale) return "Chats still on " + staleName
         // the count stays put; only the part after the middot changes (and
@@ -158,6 +160,7 @@ Item {
                     breathing: root.fetching
                     spinning: root.busyNumber !== "" || !!menu.hot.pending
                     outcome: root.fetchOutcome
+                    playful: root.playfulBot
                     scale: refreshMouse.pressed ? 0.88 : (refreshMouse.containsMouse ? 1.12 : 1)
                     Behavior on scale {
                         NumberAnimation {
@@ -190,7 +193,7 @@ Item {
                 acct: modelData
                 busy: root.busyNumber === String(modelData.number)
                 onActivated: {
-                    if (dead) { root.closePopup(); root.inTerminal("login " + modelData.number) }
+                    if (dead) { root.closePopup(); root.signIn() }
                     else root.switchTo(modelData)
                 }
             }
@@ -238,7 +241,7 @@ Item {
         }
         MenuRow {
             text: "Add Account…"
-            onClicked: { root.closePopup(); root.inTerminal("login") }
+            onClicked: { root.closePopup(); root.signIn() }
         }
         MenuRow {
             text: "Open codex-auth…"

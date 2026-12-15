@@ -11,6 +11,8 @@
 //              crack the curve renderer leaves at icon sizes can't show
 //   eyes     - the bot's eyes, cut out of everything
 // ink = sil * max(1 - holes * inner, fill * fillOpacity) * (1 - eyes)
+// and `cut` (uv centre xy, radius z, edge softness w) knocks a round hole
+// through everything, for a status badge sitting over the mark
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
@@ -19,6 +21,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 tint;
     float fillOpacity;
     float fillFull;
+    vec4 cut;
 };
 layout(binding = 1) uniform sampler2D sil;
 layout(binding = 2) uniform sampler2D inner;
@@ -34,5 +37,7 @@ void main() {
     float f = fillFull > 0.5 ? 1.0 : texture(fillMask, uv).a;
     float e = texture(eyes, uv).a;
     float a = s * max(1.0 - h * i, f * fillOpacity) * (1.0 - e);
+    if (cut.z > 0.0)
+        a *= smoothstep(cut.z, cut.z + cut.w, distance(uv, cut.xy));
     fragColor = vec4(tint.rgb, 1.0) * tint.a * a * qt_Opacity;
 }

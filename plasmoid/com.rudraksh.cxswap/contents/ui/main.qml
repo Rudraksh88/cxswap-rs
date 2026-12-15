@@ -30,6 +30,7 @@ PlasmoidItem {
     readonly property var shownAccounts: accounts.filter(a => a.active || hiddenEmails.indexOf(a.email) < 0)
     readonly property bool showEmails: Plasmoid.configuration.showEmails
     readonly property bool animateLogo: Plasmoid.configuration.animateLogo
+    readonly property bool playfulBot: Plasmoid.configuration.botStyle === 1
     readonly property bool barAccent: Plasmoid.configuration.barAccent
     readonly property color barColor: Plasmoid.configuration.barColor
     // Labels from the settings ("email=label"), shown instead of the names.
@@ -117,13 +118,14 @@ PlasmoidItem {
     }
     function outcomeOf(parsed, old) {
         const act = (parsed.accounts || []).find(a => a.active)
-        if (act && act.usageStatus === "unavailable" && act.usageError) return "error"
+        if (act && (act.usageStatus === "auth_rejected" || (act.usageStatus === "unavailable" && act.usageError))) return "error"
         return readingKey(parsed) === readingKey(old) ? "same" : "changed"
     }
 
     function refresh(fetch) {
         const seq = ++requestSeq
-        const live = fetch && willFetch()
+        // playful: every fetching refresh wakes the bot, cache hit or not
+        const live = fetch && (playfulBot || willFetch())
         if (live) fetching = true
         exec.run(cxswap + " list --json" + (fetch ? "" : " --no-fetch"), (code, out, err) => {
             // the outcome is set before `fetching` drops, so the bot's
@@ -217,6 +219,12 @@ PlasmoidItem {
         const best = L.bestCandidate(shownAccounts, activeAccount, Date.now())
         if (best) switchTo(best.acct)
         else flash("Already on the account with the most room")
+    }
+
+    // Sign in (a new account, or again to one whose login was revoked) and
+    // restart Codex, so open chats move to the account the login activates.
+    function signIn() {
+        inTerminal("login && " + cxswap + " restart")
     }
 
     // Commands that need a person at a prompt run in the KDE terminal
@@ -335,14 +343,23 @@ PlasmoidItem {
     fullRepresentation: PopupContent {}
 
     toolTipMainText: activeAccount ? "Codex · " + labelFor(activeAccount) : "Codex"
+    // A problem comes first, on its own line; then the limits (with the
+    // reading's age when it isn't fresh), then where the switch stands.
     toolTipSubText: {
-        const u = L.usageOf(activeAccount)
-        const parts = []
-        if (!u) parts.push(errorText || L.statusText(activeAccount))
-        else for (const w of L.windowsOf(u)) parts.push(w.label.toLowerCase() + " " + Math.round(Math.max(0, L.pct(w.w))) + "% used")
-        if (hotswap.pending) parts.push("Codex restarts when chats are idle")
-        else if (hotswap.stale) parts.push("chats still on the previous account")
-        return parts.filter(p => p).join("  ·  ")
+        const a = activeAccount
+        const lines = []
+        if (a && a.usageStatus === "auth_rejected") lines.push("Sign in again: this login was revoked or has run out")
+        else if (errorText) lines.push(errorText)
+        else if (a && a.usageStatus !== "ok" && L.statusText(a)) lines.push(L.statusText(a))
+        const u = L.usageOf(a)
+        if (u) {
+            const parts = L.windowsOf(u).map(w => w.label.toLowerCase() + " " + Math.round(Math.max(0, L.pct(w.w))) + "% used")
+            if (L.isStale(a)) parts.push(L.ageText(a, now).replace(/^updated/, "read"))
+            lines.push(parts.join("  ·  "))
+        }
+        if (hotswap.pending) lines.push("Codex restarts when chats are idle")
+        else if (hotswap.stale) lines.push("Chats still on the previous account")
+        return lines.filter(l => l).join("\n")
     }
 
     Plasmoid.contextualActions: [
@@ -371,7 +388,7 @@ PlasmoidItem {
         PlasmaCore.Action {
             text: "Add Account…"
             icon.name: "list-add-user"
-            onTriggered: root.inTerminal("login")
+            onTriggered: root.signIn()
         },
         PlasmaCore.Action {
             text: "Open codex-auth Dashboard"

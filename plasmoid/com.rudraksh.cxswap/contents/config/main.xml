@@ -19,6 +19,10 @@
         <entry name="panelIconStyle" type="Int"><default>0</default></entry>
         <!-- Animate the prompt (cursor blinks while fetching, chevron nudges while switching, a pulse on hover and open) -->
         <entry name="animateLogo" type="Bool"><default>true</default></entry>
+        <!-- The bot a refresh wakes: 0 = adaptive (follows the refresh: none for
+             cached or instant ones, a run as long as the fetch), 1 = playful
+             (the full show on every refresh) -->
+        <entry name="botStyle" type="Int"><default>0</default></entry>
         <!-- Usage bars: an accent-coloured fill, or a vibrant one when off -->
         <entry name="barAccent" type="Bool"><default>true</default></entry>
         <entry name="barColor" type="Color"><default>#0169da</default></entry>

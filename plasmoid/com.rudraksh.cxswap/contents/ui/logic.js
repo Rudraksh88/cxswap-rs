@@ -68,7 +68,7 @@ function statusText(a) {
     switch (a.usageStatus) {
     case "ok": return ""
     case "token_expired": return "Stored token expired. Codex renews it once you switch here."
-    case "auth_rejected": return "OpenAI turned this login away. Switch to it, or sign in again."
+    case "auth_rejected": return "This login was revoked or has run out. Sign in again."
     case "api_key": return "API-key account: no plan limits to show."
     case "no_credentials": return "No stored login for this account."
     default:

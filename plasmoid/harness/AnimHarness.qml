@@ -1,6 +1,7 @@
 // Records BlossomLogo's real animations to numbered PNG frames, then quits.
 //   qml AnimHarness.qml -- --dir=D [--frames=130] [--dt=40] [--fetch-on=400] [--fetch-off=1400] [--outcome=changed]
 //     [--mode=fetch|switch]   (switch drives `spinning` instead of `breathing`)
+//     [--playful]             (the full show every time)
 // Logs "run start/end <ms>" for the big logo, from launch.
 //     [--rot=60] [--spin=1] [--cloud=0.25] [--reach=8]
 // Left: 160 px. Middle: panel size (22 px) blown up 4x, nearest. Right: 22 px as is.
@@ -25,6 +26,7 @@ Window {
         cloudFrom: Number(win.arg("cloud", "0.25"))
         reach: Number(win.arg("reach", "8"))
         outcome: win.arg("outcome", "changed")
+        playful: Qt.application.arguments.indexOf("--playful") >= 0
     }
     readonly property double t0: Date.now()
     Logo {
