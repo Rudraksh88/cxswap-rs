@@ -13,7 +13,9 @@
         "Id": "com.rudraksh.cxswap",
         "License": "MIT",
         "Name": "Codex Accounts",
-        "Version": "0.1.0"
+        "Version": "0.1.0",
+        "Website": "https://github.com/Rudraksh88/cxswap-rs",
+        "BugReportUrl": "https://github.com/Rudraksh88/cxswap-rs/issues"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "X-Plasma-NotificationArea": true,

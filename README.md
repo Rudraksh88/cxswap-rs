@@ -18,7 +18,8 @@
 
 cxswap is a fast companion to [codex-auth](https://github.com/Loongphy/codex-auth),
 plus a Plasma 6 widget, "Codex Accounts" (`com.rudraksh.cxswap`, forked from the
-cswap-rs widget).
+[cswap-rs](https://github.com/Rudraksh88/cswap-rs) widget for Claude Code
+accounts).
 
 ## Meet the bot
 
@@ -58,7 +59,7 @@ screen (all in Settings).
 
 - `cxswap list` shows every account's 5-hour and weekly use. It fetches all
   accounts over one HTTP/2 connection and resolves DNS through the racing
-  resolver from cswap-rs. Readings younger than 60 s are reused.
+  resolver from [cswap-rs](https://github.com/Rudraksh88/cswap-rs). Readings younger than 60 s are reused.
 - `cxswap switch <n|email|alias|key>` switches through codex-auth, then makes
   the switch reach Codex chats that are already open.
 - Anything else (`login`, `remove`, `alias`, `import`, `list --live`, …) runs
@@ -121,6 +122,18 @@ another account than codex-auth's active one, for example after a plain
 
 ## Install
 
+You need:
+
+- KDE Plasma 6 (`kpackagetool6` installs the widget);
+- a Rust toolchain (`cargo`);
+- [codex-auth](https://github.com/Loongphy/codex-auth), 0.3 or newer
+  (`npm i -g @loongphy/codex-auth`, or the same through bun or pnpm). cxswap
+  finds it on PATH or in bun's global install;
+- the [Codex CLI](https://github.com/openai/codex); hot-swapping open chats
+  needs a version with the shared `codex app-server` daemon (0.177 or newer);
+- optionally a systemd user session, so restarts launched from the widget
+  outlive plasmashell.
+
 ```sh
 ./install.sh            # capped release build, ~/.local/bin/cxswap, plasmoid
 ./install.sh --remove
@@ -151,3 +164,24 @@ env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=xcb QT_SCALE_FACTOR=2 \
   xvfb-run -a -s "-screen 0 3000x2000x24" /usr/lib/qt6/bin/qml harness/HeroHarness.qml -- \
   --dir=FRAMES --playful --ms=8600 --bg=#0d1117 --fg=#f0f6fc
 ```
+
+## Credits
+
+- [codex-auth](https://github.com/Loongphy/codex-auth) by Loongphy does the
+  real account work: it stores the accounts, logs in and switches. cxswap
+  calls it and reads its files; it never writes them.
+- [Codex CLI](https://github.com/openai/codex) by OpenAI, whose app-server
+  daemon cxswap restarts so open chats pick up the new account.
+- [claude-swap](https://github.com/realiti4/claude-swap) by realiti4, the
+  Claude Code account switcher that [cswap-rs](https://github.com/Rudraksh88/cswap-rs)
+  ports to Rust. cxswap's DNS racing and HTTP/2 fetching, and the widget,
+  come from cswap-rs.
+
+## License
+
+[MIT](LICENSE) for the code in this repository.
+
+OpenAI, ChatGPT, Codex, the OpenAI Blossom logo and the ChatGPT bot mark are
+trademarks of OpenAI. The widget's logo animation is drawn from those marks,
+and they are not covered by the MIT license. This is an independent project,
+not affiliated with or endorsed by OpenAI.
