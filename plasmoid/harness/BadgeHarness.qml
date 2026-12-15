@@ -29,10 +29,14 @@ Window {
                     spacing: 30
                     Repeater {
                         model: [22, 32, 44]
+                        // the tray cell (a px smaller than the icon box) clips
+                        Item {
+                            required property int modelData
+                            width: modelData - 1; height: modelData - 1
+                            clip: true
                         Item {
                             id: box
-                            required property int modelData
-                            width: modelData; height: modelData
+                            width: parent.modelData; height: parent.modelData
                             BlossomLogo {
                                 id: logo
                                 readonly property real visual: box.width * 0.84 - 1.5
@@ -47,11 +51,14 @@ Window {
                             }
                             Rectangle {
                                 id: badge
-                                readonly property real gap: Math.max(1, width * 0.22)
+                                readonly property real gap: 1
+                                readonly property real inset: 1
                                 width: Math.round(box.width * 0.26); height: width; radius: width / 2
                                 anchors.right: parent.right; anchors.bottom: parent.bottom
+                                anchors.rightMargin: inset; anchors.bottomMargin: inset
                                 color: win.signIn ? "#EF5350" : "#F0B157"
                             }
+                        }
                         }
                     }
                 }

@@ -104,10 +104,15 @@ MouseArea {
                 id: badge
                 readonly property bool signIn: !!root.activeAccount && root.activeAccount.usageStatus === "auth_rejected"
                 readonly property bool notApplied: !!root.hotswap.pending || root.hotswap.stale
-                readonly property real gap: Math.max(1, width * 0.22)
+                readonly property real gap: 1
+                // 1 px in from the corner: the icon box is a px wider than
+                // the tray cell (half a px each side), so a dot on its edge
+                // got clipped
+                readonly property real inset: 1
                 visible: signIn || notApplied
                 width: Math.round(parent.width * 0.26); height: width; radius: width / 2
                 anchors.right: parent.right; anchors.bottom: parent.bottom
+                anchors.rightMargin: inset; anchors.bottomMargin: inset
                 color: signIn ? "#EF5350" : theme.amber
             }
         }
