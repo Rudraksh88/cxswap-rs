@@ -45,7 +45,12 @@ PlasmoidItem {
         return a ? (accountLabels[a.email] || L.displayName(a, accounts)) : ""
     }
     property string errorText: ""
+    // a refresh that goes to the network (the logo's bot runs while it does)
     property bool fetching: false
+    // what the last refresh or switch brought: "changed", "same" or "error";
+    // the bot's goodbye follows it
+    property string fetchOutcome: "changed"
+    property double payloadAt: 0
     property string busyNumber: ""
     property string notice: ""
     property double now: Date.now()
@@ -92,24 +97,58 @@ PlasmoidItem {
 
     function shellQuote(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
 
+    // Whether a fetching refresh will reach the network: cxswap reuses
+    // readings for a while and says when the next request is due. A cache
+    // hit doesn't wake the bot.
+    function willFetch() {
+        if (!payload || payload.fetchDueInSeconds === undefined) return true
+        if (payload.fetchDueInSeconds === null) return false
+        return Date.now() >= payloadAt + payload.fetchDueInSeconds * 1000
+    }
+
+    // what the bot should make of a new reading
+    function readingKey(p) {
+        if (!p || !p.accounts) return ""
+        return JSON.stringify(p.accounts.map(a => {
+            const u = L.usageOf(a)
+            const ws = (u && u.windows || []).map(w => [Math.round(w.pct), Math.round(Date.parse(w.resetsAt || "") / 60000)])
+            return [a.accountKey || a.email, a.active, a.usageStatus, ws]
+        }))
+    }
+    function outcomeOf(parsed, old) {
+        const act = (parsed.accounts || []).find(a => a.active)
+        if (act && act.usageStatus === "unavailable" && act.usageError) return "error"
+        return readingKey(parsed) === readingKey(old) ? "same" : "changed"
+    }
+
     function refresh(fetch) {
         const seq = ++requestSeq
-        if (fetch) fetching = true
+        const live = fetch && willFetch()
+        if (live) fetching = true
         exec.run(cxswap + " list --json" + (fetch ? "" : " --no-fetch"), (code, out, err) => {
-            if (fetch) fetching = false
-            if (seq < appliedSeq) return
+            // the outcome is set before `fetching` drops, so the bot's
+            // goodbye can read it
+            let outcome = "error"
             try {
                 const parsed = JSON.parse(out)
-                if (parsed.error) { errorText = parsed.error.message; return }
-                appliedSeq = seq
-                payload = parsed
-                errorText = ""
-                now = Date.now()
+                if (parsed.error) errorText = parsed.error.message
+                else if (seq >= appliedSeq) {
+                    outcome = outcomeOf(parsed, payload)
+                    appliedSeq = seq
+                    payload = parsed
+                    payloadAt = Date.now()
+                    errorText = ""
+                    now = Date.now()
+                } else outcome = fetchOutcome
             } catch (e) {
                 if (code === 127 || /not found/.test(err))
                     errorText = "cxswap was not found. Install it, or set its path in the widget settings."
                 else
                     errorText = (err || out || ("cxswap exited with code " + code)).trim().split("\n").slice(-2).join(" ")
+            }
+            if (live) {
+                fetchOutcome = outcome
+                fetching = false
             }
         })
     }
@@ -134,6 +173,9 @@ PlasmoidItem {
         if (!acct || busyNumber !== "") return
         busyNumber = String(acct.number)
         exec.run(cxswap + " switch " + shellQuote(acct.accountKey || acct.number) + " --json", (code, out, err) => {
+            let ok = false
+            try { const r = JSON.parse(out); ok = !r.error && !(r.hotswap && r.hotswap.state === "restart_failed") } catch (e) {}
+            fetchOutcome = ok ? "changed" : "error"
             busyNumber = ""
             try {
                 const r = JSON.parse(out)
@@ -154,6 +196,9 @@ PlasmoidItem {
         if (busyNumber !== "") return
         busyNumber = "restart"
         exec.run(cxswap + " restart --json", (code, out, err) => {
+            let ok = false
+            try { const r = JSON.parse(out); ok = !r.error && r.hotswap.state !== "restart_failed" } catch (e) {}
+            fetchOutcome = ok ? "changed" : "error"
             busyNumber = ""
             try {
                 const r = JSON.parse(out)

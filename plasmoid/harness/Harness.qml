@@ -55,6 +55,7 @@ Window {
         function labelFor(a) { return a ? (accountLabels[a.email] || L.displayName(a, accounts)) : "" }
         property string errorText: win.arg("error", "")
         property bool fetching: win.flag("fetching")
+        property string fetchOutcome: "changed"
         property string busyNumber: win.arg("busy", "")
         property string notice: ""
         property double now: Date.now()

@@ -90,6 +90,7 @@ MouseArea {
                 animated: root.animateLogo
                 breathing: root.fetching
                 spinning: root.busyNumber !== "" || !!root.hotswap.pending
+                outcome: root.fetchOutcome
                 opacity: root.errorText !== "" && !root.payload ? 0.45 : 1
             }
             // amber: the switch hasn't reached the running chats yet

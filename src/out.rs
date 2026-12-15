@@ -201,6 +201,7 @@ pub fn list(fetch: bool, force: bool, json_mode: bool) -> i32 {
     let rows: Vec<Value> = reg.accounts.iter().map(|a| row(a, cache.get(&a.key), now)).collect();
     let active = reg.accounts.iter().find(|a| a.active);
     let hot = hotswap::state_json(&probe, active);
+    let due = usage::fetch_due_in(&reg, &cache, now, usage::DEFAULT_MAX_AGE_S).map(|d| (d * 10.0).round() / 10.0);
 
     if json_mode {
         println!(
@@ -208,6 +209,7 @@ pub fn list(fetch: bool, force: bool, json_mode: bool) -> i32 {
             json!({
                 "schemaVersion": 1,
                 "activeAccountNumber": active.map(|a| a.number),
+                "fetchDueInSeconds": due,
                 "accounts": rows,
                 "hotswap": hot,
             })

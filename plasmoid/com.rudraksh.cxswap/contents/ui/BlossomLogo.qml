@@ -25,10 +25,12 @@ import "blossom_paths.js" as P
 // squints, `roll` tips the face for a moment while wondering, `happy` swaps
 // them for ^^ arcs.
 //
-// Same API as the cswap widget's AnimatedLogo:
-//   breathing / spinning: start the bot; it looks around (breathing) or
-//       scans side to side (spinning) while either holds. Once started it
-//       always plays to the end: open, at least one whole look, close.
+// Same API as the cswap widget's AnimatedLogo, plus `outcome`:
+//   breathing / spinning: start the bot (after `startDelay`); it looks
+//       around (breathing) or scans side to side (spinning) while either
+//       holds, for at least one glance. Once started it plays to the end.
+//   outcome: "changed" / "same" / "error", read when the work ends; picks
+//       the goodbye (^^, a plain blink, a droopy look down)
 //   pulse(): a blink while the bot is out
 //   animated: false keeps the still Blossom
 //   manual: true leaves every animated property to the caller (design harness)
@@ -256,17 +258,45 @@ Item {
             property var eyes: eyesTex
             property color tint: logo.color
             property real fillOpacity: logo.fillOpacity
+            property real fillFull: logo.fill >= 1 ? 1 : 0
             fragmentShader: Qt.resolvedUrl("shaders/blossom.frag.qsb")
         }
     }
 
     // ---- motion -----------------------------------------------------------------------
-    readonly property bool busy: wake.running || step.running || blinkStep.running || sleep.running
-    property int cycles: 0
+    // How a run goes:
+    //   start    `breathing` / `spinning` has to hold for `startDelay` ms first,
+    //            so instant refreshes show nothing at all
+    //   wake     the iris opens, the face floods in, the eyes open
+    //   look     one step at a time (a dart and a hold, a blink, a wonder) for
+    //            as long as the work runs, and at least one glance; when the
+    //            work ends mid-hold, the hold is cut short
+    //   goodbye  picked by `outcome`: "changed" a happy ^^, "same" a plain
+    //            blink, "error" a droopy look down
+    //   close    the face drains, the shutter closes into the Blossom
+    // Once woken, a run always plays to the end.
+    property int startDelay: 250
+    property string outcome: "changed"
+    readonly property bool busy: wake.running || step.running || holdTimer.running || blinkStep.running
+                                 || happyBye.running || plainBye.running || sadBye.running || close.running
+    property int glances: 0
+    property bool wondered: false
+    property double lookStart: 0
+    property double lastBlink: 0
     property real spinTarget: 0
+    property var queued: []         // follow-up steps (a wonder's recovery, a dart after its blink)
+    property real toX: 0
+    property real toY: 0
+    property real toLid: 1
+    property real toRoll: 0
+    property int moveMs: 160
+    property int holdMs: 400
+
     function stopAll() {
-        for (const a of [wake, step, blinkStep, sleep, blinkOnce, drift]) a.stop()
-        steps = []
+        for (const a of [wake, step, blinkStep, happyBye, plainBye, sadBye, close, blinkOnce, drift]) a.stop()
+        holdTimer.stop()
+        startTimer.stop()
+        queued = []
     }
     function reset() {
         stopAll()
@@ -275,76 +305,90 @@ Item {
     }
     function pulse() {
         if (!animated || manual) return
-        if (step.running && !blinkOnce.running) blinkOnce.start()
+        if ((step.running || holdTimer.running) && !blinkOnce.running) blinkOnce.start()
     }
-    onActiveChanged: if (active && !busy) { open = 0; wake.start() }
+    onActiveChanged: {
+        if (active) {
+            if (!busy && !startTimer.running) startTimer.restart()
+        } else {
+            startTimer.stop()
+            // the work is done: a hold in progress ends soon, then goodbye
+            if (holdTimer.running && glances >= 1) {
+                holdTimer.interval = 180
+                holdTimer.restart()
+            }
+        }
+    }
     onAnimatedChanged: if (!animated) reset()
     onManualChanged: if (manual) stopAll()
 
-    // The look is a queue of steps: a pose {gx, gy, lid, roll, move, hold}
-    // or {blink: true}. When it runs out: another look while still wanted,
-    // else (after at least one) the goodbye.
-    property var steps: []
-    property real toX: 0
-    property real toY: 0
-    property real toLid: 1
-    property real toRoll: 0
-    property int moveMs: 160
-    property int holdMs: 400
+    Timer {
+        id: startTimer
+        interval: logo.startDelay
+        onTriggered: if (logo.active && !logo.busy) { logo.open = 0; wake.start() }
+    }
 
     function rand(a, b) { return a + Math.random() * (b - a) }
     function pose(gx, gy, lid, roll, move, hold) { return { gx: gx, gy: gy, lid: lid, roll: roll, move: move, hold: hold } }
-    // a look around: quick darts between a few places with pauses, blinks
-    // (often with a big dart, as eyes do), and one wondering glance upward
-    // with a squint and a tip of the face
-    function exploreSteps() {
-        const places = [[-1, 0.05], [1, 0.05], [-0.75, -0.5], [0.75, -0.5], [-0.6, 0.45], [0.6, 0.45], [0, -0.6], [0, 0]]
-        const out = []
-        let lastX = gazeX
-        const n = 3 + Math.floor(Math.random() * 2)
-        const wonderAt = Math.floor(Math.random() * n)
-        for (let i = 0; i < n; i++) {
-            let p
-            do { p = places[Math.floor(Math.random() * places.length)] }
-            while (Math.abs(p[0] - lastX) < 0.5 && Math.random() < 0.85)
-            const jump = Math.abs(p[0] - lastX)
-            if (jump > 1.2 && Math.random() < 0.6) out.push({ blink: true })
-            out.push(pose(p[0], p[1], 1, 0, Math.round(rand(120, 170) + jump * 30), Math.round(rand(380, 820))))
-            if (i === wonderAt) {
-                const side = Math.random() < 0.5 ? -1 : 1
-                out.push(pose(side * 0.55, -0.75, 0.62, side * 7, 300, Math.round(rand(650, 900))))
-                out.push(pose(side * 0.2, -0.1, 1, 0, 260, 200))
-            }
-            lastX = p[0]
+    readonly property var places: [[-1, 0.05], [1, 0.05], [-0.75, -0.5], [0.75, -0.5], [-0.6, 0.45], [0.6, 0.45], [0, -0.6], [0, 0]]
+
+    // The next thing to do while looking around: mostly a quick dart to
+    // somewhere on the other side and a pause; a blink now and then (often
+    // with a big dart, as eyes do); once a run, if it lasts, a wondering
+    // glance upward with a squint and a tip of the face.
+    function lookStep() {
+        const now = Date.now()
+        if (now - lastBlink > 2200 && Math.random() < 0.45) return { blink: true }
+        if (!wondered && now - lookStart > 1600 && Math.random() < 0.35) {
+            wondered = true
+            const side = Math.random() < 0.5 ? -1 : 1
+            queued = [pose(side * 0.2, -0.1, 1, 0, 260, 200)]
+            return pose(side * 0.55, -0.75, 0.62, side * 7, 300, Math.round(rand(650, 900)))
         }
-        if (!out.some(s => s.blink)) out.splice(1 + Math.floor(Math.random() * out.length), 0, { blink: true })
-        out.push(pose(0, 0, 1, 0, 200, 220))
-        return out
+        let p
+        do { p = places[Math.floor(Math.random() * places.length)] }
+        while (Math.abs(p[0] - gazeX) < 0.5 && Math.random() < 0.85)
+        const jump = Math.abs(p[0] - gazeX)
+        const dart = pose(p[0], p[1], 1, 0, Math.round(rand(120, 170) + jump * 30), Math.round(rand(380, 820)))
+        if (jump > 1.2 && now - lastBlink > 900 && Math.random() < 0.6) {
+            queued = [dart]
+            return { blink: true }
+        }
+        return dart
     }
     // a scan, side to side (a switch running, or a restart waiting)
-    function scanSteps() {
-        return [pose(-1, 0.05, 1, 0, 220, 160), pose(1, 0.05, 1, 0, 420, 160), { blink: true }, pose(0, 0, 1, 0, 220, 120)]
-    }
-    function nextCycle() {
-        if (!active && cycles >= 1) {
-            // land the drift on a 60° step, with room for the goodbye
-            spinTarget = Math.ceil((spin + 30) / 60) * 60
-            sleep.start()
-            return
-        }
-        cycles++
-        steps = spinning ? scanSteps() : exploreSteps()
-        nextStep()
+    function scanStep() {
+        if (Date.now() - lastBlink > 2000 && Math.random() < 0.3) return { blink: true }
+        return pose(gazeX <= 0 ? 1 : -1, 0.05, 1, 0, 300, 160)
     }
     function nextStep() {
         if (manual || !animated) return
-        if (steps.length === 0) { nextCycle(); return }
-        const s = steps[0]
-        steps = steps.slice(1)
-        if (s.blink) { blinkStep.start(); return }
+        let s
+        if (queued.length) {
+            s = queued[0]
+            queued = queued.slice(1)
+        } else if (!active && glances >= 1) {
+            goodbye()
+            return
+        } else {
+            s = spinning ? scanStep() : lookStep()
+        }
+        if (s.blink) {
+            lastBlink = Date.now()
+            blinkStep.start()
+            return
+        }
+        glances++
         toX = s.gx; toY = s.gy; toLid = s.lid; toRoll = s.roll
         moveMs = s.move; holdMs = s.hold
         step.start()
+    }
+    function goodbye() {
+        // land the drift on a 60° step, with room for the goodbye
+        spinTarget = Math.ceil((spin + 30) / 60) * 60
+        if (outcome === "error") sadBye.start()
+        else if (outcome === "same") plainBye.start()
+        else happyBye.start()
     }
 
     // a slow turn of the whole mark while the bot is out
@@ -358,26 +402,37 @@ Item {
     // the iris opens, the face floods in, the eyes open
     SequentialAnimation {
         id: wake
-        ScriptAction { script: { logo.cycles = 0; logo.gazeX = 0; logo.gazeY = 0; logo.roll = 0; logo.happy = false } }
-        NumberAnimation { target: logo; property: "open"; to: 1; duration: 560; easing.type: Easing.InOutCubic }
-        ScriptAction { script: drift.begin() }
-        NumberAnimation { target: logo; property: "fill"; to: 1.03; duration: 300; easing.type: Easing.OutCubic }
-        PropertyAction { target: logo; property: "eyesOn"; value: true }
-        NumberAnimation { target: logo; property: "lid"; from: 0; to: 1; duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.8 }
-        PauseAnimation { duration: 180 }
-        onFinished: logo.nextCycle()
-    }
-    // one pose: dart there, hold
-    SequentialAnimation {
-        id: step
-        ParallelAnimation {
-            NumberAnimation { target: logo; property: "gazeX"; to: logo.toX; duration: logo.moveMs; easing.type: Easing.OutQuart }
-            NumberAnimation { target: logo; property: "gazeY"; to: logo.toY; duration: logo.moveMs; easing.type: Easing.OutQuart }
-            NumberAnimation { target: logo; property: "lid"; to: logo.toLid; duration: logo.moveMs + 60; easing.type: Easing.InOutQuad }
-            NumberAnimation { target: logo; property: "roll"; to: logo.toRoll; duration: logo.moveMs + 120; easing.type: Easing.InOutSine }
+        ScriptAction {
+            script: {
+                logo.glances = 0; logo.wondered = false; logo.queued = []
+                logo.gazeX = 0; logo.gazeY = 0; logo.roll = 0; logo.happy = false
+            }
         }
-        PauseAnimation { duration: logo.holdMs }
+        NumberAnimation { target: logo; property: "open"; to: 1; duration: 480; easing.type: Easing.InOutCubic }
+        ScriptAction { script: drift.begin() }
+        NumberAnimation { target: logo; property: "fill"; to: 1.03; duration: 260; easing.type: Easing.OutCubic }
+        PropertyAction { target: logo; property: "eyesOn"; value: true }
+        NumberAnimation { target: logo; property: "lid"; from: 0; to: 1; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.8 }
+        ScriptAction { script: { logo.lookStart = Date.now(); logo.lastBlink = Date.now() } }
+        PauseAnimation { duration: 60 }
         onFinished: logo.nextStep()
+    }
+    // a dart; the hold after it is a timer, so it can be cut short
+    ParallelAnimation {
+        id: step
+        NumberAnimation { target: logo; property: "gazeX"; to: logo.toX; duration: logo.moveMs; easing.type: Easing.OutQuart }
+        NumberAnimation { target: logo; property: "gazeY"; to: logo.toY; duration: logo.moveMs; easing.type: Easing.OutQuart }
+        NumberAnimation { target: logo; property: "lid"; to: logo.toLid; duration: logo.moveMs + 60; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: logo; property: "roll"; to: logo.toRoll; duration: logo.moveMs + 120; easing.type: Easing.InOutSine }
+        onFinished: {
+            // once the work is done holds are short; the first glance keeps a beat
+            holdTimer.interval = logo.active || logo.queued.length ? logo.holdMs : Math.min(logo.holdMs, logo.glances <= 1 ? 380 : 180)
+            holdTimer.start()
+        }
+    }
+    Timer {
+        id: holdTimer
+        onTriggered: logo.nextStep()
     }
     SequentialAnimation {
         id: blinkStep
@@ -387,20 +442,48 @@ Item {
         PauseAnimation { duration: 90 }
         onFinished: logo.nextStep()
     }
-    // goodbye: back to the middle, a blink into ^^, the arcs shut, the face
-    // drains, and the shutter closes into the Blossom with a small snap
+    component Centre: ParallelAnimation {
+        property int ms: 200
+        NumberAnimation { target: logo; property: "gazeX"; to: 0; duration: ms; easing.type: Easing.OutQuart }
+        NumberAnimation { target: logo; property: "gazeY"; to: 0; duration: ms; easing.type: Easing.OutQuart }
+        NumberAnimation { target: logo; property: "roll"; to: 0; duration: ms }
+        NumberAnimation { target: logo; property: "lid"; to: 1; duration: ms }
+    }
+    // something new came in: back to the middle, a blink into ^^
     SequentialAnimation {
-        id: sleep
-        ParallelAnimation {
-            NumberAnimation { target: logo; property: "gazeX"; to: 0; duration: 200; easing.type: Easing.OutQuart }
-            NumberAnimation { target: logo; property: "gazeY"; to: 0; duration: 200; easing.type: Easing.OutQuart }
-            NumberAnimation { target: logo; property: "roll"; to: 0; duration: 200 }
-        }
+        id: happyBye
+        Centre { ms: 200 }
         NumberAnimation { target: logo; property: "lid"; to: 0.05; duration: 80; easing.type: Easing.InQuad }
         PropertyAction { target: logo; property: "happy"; value: true }
         NumberAnimation { target: logo; property: "arcOpen"; from: 0; to: 1; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 2.2 }
-        PauseAnimation { duration: 480 }
+        PauseAnimation { duration: 420 }
         NumberAnimation { target: logo; property: "arcOpen"; to: 0; duration: 120; easing.type: Easing.InQuad }
+        onFinished: close.start()
+    }
+    // nothing changed: back to the middle, the eyes close
+    SequentialAnimation {
+        id: plainBye
+        Centre { ms: 180 }
+        PauseAnimation { duration: 120 }
+        NumberAnimation { target: logo; property: "lid"; to: 0.05; duration: 100; easing.type: Easing.InQuad }
+        onFinished: close.start()
+    }
+    // it went wrong: a droopy look down, then the eyes close
+    SequentialAnimation {
+        id: sadBye
+        ParallelAnimation {
+            NumberAnimation { target: logo; property: "gazeX"; to: 0; duration: 280; easing.type: Easing.InOutCubic }
+            NumberAnimation { target: logo; property: "gazeY"; to: 0.7; duration: 280; easing.type: Easing.InOutCubic }
+            NumberAnimation { target: logo; property: "lid"; to: 0.45; duration: 320; easing.type: Easing.InOutQuad }
+            NumberAnimation { target: logo; property: "roll"; to: -6; duration: 360; easing.type: Easing.InOutSine }
+        }
+        PauseAnimation { duration: 520 }
+        NumberAnimation { target: logo; property: "lid"; to: 0.05; duration: 140; easing.type: Easing.InQuad }
+        onFinished: close.start()
+    }
+    // the face drains and the shutter closes into the Blossom with a snap
+    SequentialAnimation {
+        id: close
         ScriptAction { script: { logo.eyesOn = false; logo.happy = false; logo.lid = 0; drift.stop() } }
         ParallelAnimation {
             NumberAnimation { target: logo; property: "fill"; to: 0; duration: 240; easing.type: Easing.InCubic }

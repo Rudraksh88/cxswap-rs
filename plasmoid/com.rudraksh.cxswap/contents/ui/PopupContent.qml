@@ -157,6 +157,7 @@ Item {
                     animated: root.animateLogo
                     breathing: root.fetching
                     spinning: root.busyNumber !== "" || !!menu.hot.pending
+                    outcome: root.fetchOutcome
                     scale: refreshMouse.pressed ? 0.88 : (refreshMouse.containsMouse ? 1.12 : 1)
                     Behavior on scale {
                         NumberAnimation {

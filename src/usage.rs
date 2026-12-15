@@ -203,6 +203,24 @@ fn fetch_one(a: &Account, prev: Option<&Entry>) -> Entry {
     e
 }
 
+/// Seconds until `list` sends a usage request again (0: the next call
+/// will), or None when no account can send one (expired or missing tokens).
+/// The widget uses it to tell a network refresh from a cache hit up front.
+pub fn fetch_due_in(reg: &Registry, cache: &HashMap<String, Entry>, now: f64, max_age: f64) -> Option<f64> {
+    reg.accounts
+        .iter()
+        .filter_map(|a| {
+            let t = registry::tokens_for(a).ok()?;
+            if t.expires_at.is_some_and(|exp| exp < now + 30.0) {
+                return None;
+            }
+            let Some(at) = cache.get(&a.key).and_then(|e| e.fetched_at) else { return Some(0.0) };
+            let wait = if cache.get(&a.key).and_then(|e| e.error.as_deref()) == Some("http-429") { RATE_LIMIT_BACKOFF_S } else { max_age };
+            Some((at + wait - now).max(0.0))
+        })
+        .fold(None, |m: Option<f64>, d| Some(m.map_or(d, |m| m.min(d))))
+}
+
 /// Readings for every account; asks the endpoint for those older than
 /// `max_age` (all of them with `force`), several at once, one connection.
 /// Concurrent callers queue on a lock and then reuse the fresh readings.

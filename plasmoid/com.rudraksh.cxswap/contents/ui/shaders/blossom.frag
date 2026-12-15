@@ -6,7 +6,9 @@
 //              rim stays solid while the aperture opens
 //   holes    - the centre hexagon (the aperture), the six slots between the
 //              blades, and a ring-shaped aperture grown late
-//   fillMask - the bot's face, flooding the open ring from the centre
+//   fillMask - the bot's face, flooding the open ring from the centre; once
+//              it is all in (fillFull) the mask is not read, so a hairline
+//              crack the curve renderer leaves at icon sizes can't show
 //   eyes     - the bot's eyes, cut out of everything
 // ink = sil * max(1 - holes * inner, fill * fillOpacity) * (1 - eyes)
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -16,6 +18,7 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     vec4 tint;
     float fillOpacity;
+    float fillFull;
 };
 layout(binding = 1) uniform sampler2D sil;
 layout(binding = 2) uniform sampler2D inner;
@@ -28,7 +31,7 @@ void main() {
     float s = texture(sil, uv).a;
     float i = texture(inner, uv).a;
     float h = texture(holes, uv).a;
-    float f = texture(fillMask, uv).a;
+    float f = fillFull > 0.5 ? 1.0 : texture(fillMask, uv).a;
     float e = texture(eyes, uv).a;
     float a = s * max(1.0 - h * i, f * fillOpacity) * (1.0 - e);
     fragColor = vec4(tint.rgb, 1.0) * tint.a * a * qt_Opacity;
