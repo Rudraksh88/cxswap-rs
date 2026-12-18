@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Window
 import "logic.js" as L
@@ -150,17 +151,24 @@ Item {
                 x: menu.textR - promptLogo.width * 11 / 24 - width / 2
                 // centred on the text: title cap top to subtitle baseline
                 y: (header.titleBase - 10.7 + header.subBase) / 2 - height / 2
-                BlossomLogo {
-                    id: promptLogo
+                // drawn like the account names and the check: MacWhiteLabel's
+                // "main" vibrancy (white 0.88 at opacity 0.48, pushed by
+                // MultiEffect brightness 0.88 / contrast 0.1), so the glass
+                // tints the mark and the bot. The hover/press scale sits on
+                // this layer, not on the logo inside it, so the logo's growth
+                // isn't clipped to the layer's bounds.
+                Item {
                     anchors.centerIn: parent
-                    // the amoeba's 22.8 px of ink
-                    width: 25; height: 25
-                    color: Qt.rgba(1, 1, 1, 0.92)
-                    animated: root.animateLogo
-                    breathing: root.fetching
-                    spinning: root.busyNumber !== "" || !!menu.hot.pending
-                    outcome: root.fetchOutcome
-                    playful: root.playfulBot
+                    width: promptLogo.width; height: promptLogo.height
+                    opacity: 0.48
+                    layer.enabled: true
+                    layer.smooth: true
+                    layer.textureSize: Qt.size(width * 3, height * 3)
+                    layer.effect: MultiEffect {
+                        brightness: 0.88
+                        contrast: 0.1
+                        saturation: 1.0
+                    }
                     scale: refreshMouse.pressed ? 0.88 : (refreshMouse.containsMouse ? 1.12 : 1)
                     Behavior on scale {
                         NumberAnimation {
@@ -168,6 +176,17 @@ Item {
                             easing.type: refreshMouse.pressed ? Easing.OutQuad : Easing.OutBack
                             easing.overshoot: 1.6
                         }
+                    }
+                    BlossomLogo {
+                        id: promptLogo
+                        // the amoeba's 22.8 px of ink
+                        width: 25; height: 25
+                        color: Qt.rgba(1, 1, 1, 0.88)
+                        animated: root.animateLogo
+                        breathing: root.fetching
+                        spinning: root.busyNumber !== "" || !!menu.hot.pending
+                        outcome: root.fetchOutcome
+                        playful: root.playfulBot
                     }
                 }
                 MouseArea {
